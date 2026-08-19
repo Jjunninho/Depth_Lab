@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voxel Genesis - Depth Lab v3.0 - Procedural</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/depth_lab.css">
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo">
+    <h1> 🌌 VG - DEPTH LAB Inference v3.0</h1>
+    <div class="sub">Motor de Algoritmos de Inferência</div>
+  </div>
+
+<div class="card">
+  <div class="ct">📁 Entrada</div>
+  <div class="file-wrap">
+    <button class="btn cyan">📂 Carregar Imagem</button>
+    <input type="file" id="imgInput" accept="image/*">
+  </div>
+  <div id="fileInfo" style="font-size:13px;color:var(--dim);margin-top:3px;">Nenhum arquivo</div>
+
+  <!-- ── Seletor de modo ─────────────────────────────────────── -->
+  <div style="display:flex;gap:4px;margin-top:8px;">
+    <button class="btn mode-btn active" id="modeDepth"
+            onclick="setMode('depth')"
+            title="Pipeline clássico: heightmap → voxelização">
+      🌊 Depth Map
+    </button>
+    <button class="btn mode-btn" id="modeCSG"
+            onclick="setMode('csg')"
+            title="Detecta formas geométricas e monta sólidos 3D">
+      🔷 Primitivas
+    </button>
+  </div>
+</div>
+
+<!-- ── Painel exclusivo do modo CSG (oculto por padrão) ───────────────── -->
+<div class="card" id="csgPanel" style="display:none">
+  <div class="ct">🔷 Decomposição em Primitivas</div>
+
+  <label>Tolerância de cor (flood-fill):</label>
+  <div class="rr">
+    <input type="range" id="csgTol" min="5" max="100" value="35" oninput="triggerCSG()">
+    <span class="rv" id="csgTolV">35</span>
+  </div>
+
+  <label>Área mínima (px):</label>
+  <div class="rr">
+    <input type="range" id="csgMinArea" min="10" max="300" value="30" oninput="triggerCSG()">
+    <span class="rv" id="csgMinAreaV">30</span>
+  </div>
+
+  <label>Escala (px → voxel):</label>
+  <div class="rr">
+    <input type="range" id="csgScale" min="1" max="16" value="4" oninput="triggerCSG()">
+    <span class="rv" id="csgScaleV">4</span>
+  </div>
+
+  <label>Profundidade relativa:</label>
+  <div class="rr">
+    <input type="range" id="csgDepth" min="0.2" max="3" step="0.1" value="1" oninput="triggerCSG()">
+    <span class="rv" id="csgDepthV">1.0</span>
+  </div>
+
+  <label>Máx. primitivas:</label>
+  <div class="rr">
+    <input type="range" id="csgMaxP" min="1" max="20" value="10" oninput="triggerCSG()">
+    <span class="rv" id="csgMaxPV">10</span>
+  </div>
+
+  <!-- Log de primitivas detectadas -->
+  <div id="csgLog"
+       style="margin-top:6px;font-size:11px;color:var(--dim);
+              white-space:pre-wrap;line-height:1.5;
+              background:rgba(0,0,0,.3);border-radius:4px;padding:5px 6px;
+              max-height:110px;overflow-y:auto;">
+    Carregue uma imagem para detectar primitivas.
+  </div>
+</div>
+
+
+  <div class="card">
+    <div class="ct">🔍 Resolução</div>
+    <div style="display:flex;gap:5px;align-items:center">
+      <input type="number" id="resW" value="64" min="2" max="512" oninput="triggerUpdate()">
+      <span style="color:var(--dim);font-size:20px">×</span>
+      <input type="number" id="resH" value="64" min="2" max="512" oninput="triggerUpdate()">
+    </div>
+    <button class="btn primary sm" style="margin-top:4px" onclick="autoDetect()">🔮 Auto-Detect Pixel</button>
+    <div id="origRes" style="font-size:12px;color:var(--dim);text-align:center;margin-top:2px"></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">🎨 Remoção de Fundo</div>
+    <select id="bgMode" onchange="triggerUpdate()">
+      <option value="auto">🔄 Auto (cor do canto)</option>
+      <option value="bright">☀️ Remover claros</option>
+      <option value="none">❌ Sem remoção</option>
+    </select>
+    <div class="rr"><span style="font-size:13px;color:var(--dim)">Thresh:</span>
+      <input type="range" id="bgTh" min="5" max="150" value="50" oninput="triggerUpdate()">
+      <span class="rv" id="bgThV">50</span></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">🧪 Algoritmo de Profundidade</div>
+    <div class="ag" id="algoGrid"></div>
+    <div class="adesc" id="algoDesc">Selecione um algoritmo.</div>
+  </div>
+
+  <div class="card" id="paramsCard">
+    <div class="ct">⚙️ Parâmetros</div>
+    <div id="paramsWrap"></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">🔀 Blend (Mix de Algoritmos)</div>
+    <div class="blend-sel"><span class="tag" style="color:var(--cyan)">A</span><select id="blA" onchange="triggerUpdate()"></select></div>
+    <div class="blend-sel"><span class="tag" style="color:var(--accent2)">B</span><select id="blB" onchange="triggerUpdate()"></select></div>
+    <div class="rr" style="margin-top:4px">
+      <span style="font-size:13px;color:var(--cyan)">A</span>
+      <input type="range" id="blW" min="0" max="100" value="100" oninput="triggerUpdate()">
+      <span style="font-size:13px;color:var(--accent2)">B</span>
+    </div>
+    <div class="bp" id="blPct"><span class="a">100% A</span> / <span class="b">0% B</span></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">📐 Voxelização</div>
+    <label>Profundidade máxima (camadas):</label>
+    <input type="number" id="maxD" value="8" min="1" max="60" oninput="triggerUpdate()">
+    <label>Tamanho do bloco:</label>
+    <input type="number" id="blkSz" value="1" min="0.1" max="5" step="0.1" oninput="triggerUpdate()">
+    <label>Orientação:</label>
+    <select id="orient" onchange="triggerUpdate()">
+      <option value="upright">🧱 De pé (Parede — XY)</option>
+      <option value="flat">📐 Deitado (Chão — XZ)</option>
+    </select>
+    <label>Colormap 3D:</label>
+    <select id="cmap" onchange="triggerUpdate()">
+      <option value="original">🎨 Original (cor do pixel)</option>
+      <option value="heat">🌊 Heat Map</option>
+      <option value="viridis">🟢 Viridis</option>
+      <option value="mono">⬜ Mono</option>
+    </select>
+    <div class="cstrip" id="cmapStrip"></div>
+	<!-- formas -->
+	<label>Forma dos blocos:</label>
+    <select id="voxShape" onchange="triggerUpdate()">
+      <!-- populado dinamicamente pelo main.js via shapeList -->
+    </select>
+    <div class="toggle-row" style="margin-top:8px">
+      <span>🌀 Simetria Radial <span style="font-size:11px;color:var(--dim)">(árvores, colunas...)</span></span>
+      <label class="tog">
+        <input type="checkbox" id="radialSym" onchange="triggerUpdate()">
+        <span class="sl"></span>
+      </label>
+    </div>
+    <div id="radialSteps" style="display:none">
+      <label>Passos de rotação:</label>
+      <div class="rr">
+        <input type="range" id="radialN" min="0" max="16" step="1" value="0" oninput="triggerUpdate()">
+        <span class="rv" id="radialN_v">8</span>
+      </div>
+    </div>
+
+    <div class="toggle-row" style="margin-top:8px">
+      <span>🐍 Simetria Adaptativa <span style="font-size:11px;color:var(--dim)">(bananas, cobras...)</span></span>
+      <label class="tog">
+        <input type="checkbox" id="adaptiveSym" onchange="triggerUpdate()">
+        <span class="sl"></span>
+      </label>
+    </div>
+	
+    <div id="adaptivePanel" style="display:none">
+      <label>Segmentos da espinha:</label>
+      <div class="rr">
+        <input type="range" id="adaptiveSegs" min="0" max="30" step="1" value="0" oninput="triggerUpdate()">
+        <span class="rv" id="adaptiveSegs_v">0</span>
+      </div>
+      <label>Passos por segmento:</label>
+      <div class="rr">
+        <input type="range" id="adaptiveStepsN" min="0" max="16" step="1" value="0" oninput="triggerUpdate()">
+        <span class="rv" id="adaptiveStepsN_v">0</span>
+      </div>
+      <label>Suavização da espinha:</label>
+      <div class="rr">
+        <input type="range" id="adaptiveSmooth" min="0" max="10" step="1" value="0" oninput="triggerUpdate()">
+        <span class="rv" id="adaptiveSmooth_v">0</span>
+      </div>
+      <div class="toggle-row" style="margin-top:4px">
+        <span style="font-size:13px;color:var(--dim)">Peso por profundidade</span>
+        <label class="tog">
+          <input type="checkbox" id="adaptiveDepthW" onchange="triggerUpdate()">
+          <span class="sl"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ═══════════════════════════════════════════════════════════════
+     SNIPPET 1 — Depth_lab.html
+     Cole DENTRO do card de Voxelização, logo após o bloco do adaptiveSym
+     (após o </div> que fecha o #adaptivePanel)
+     ═══════════════════════════════════════════════════════════════ -->
+
+    <div class="toggle-row" style="margin-top:8px">
+      <span>🍌 Revolução Curva <span style="font-size:11px;color:var(--dim)">(banana, cobra, peixe...)</span></span>
+      <label class="tog">
+        <input type="checkbox" id="curvedSym" onchange="triggerUpdate()">
+        <span class="sl"></span>
+      </label>
+    </div>
+    <div id="curvedPanel" style="display:none">
+      <label>Fatias da espinha:</label>
+      <div class="rr">
+        <input type="range" id="curvedSlices" min="4" max="40" step="1" value="20" oninput="triggerUpdate()">
+        <span class="rv" id="curvedSlices_v">20</span>
+      </div>
+      <label>Passos por fatia:</label>
+      <div class="rr">
+        <input type="range" id="curvedSteps" min="2" max="16" step="1" value="8" oninput="triggerUpdate()">
+        <span class="rv" id="curvedSteps_v">8</span>
+      </div>
+      <label>Suavização da espinha:</label>
+      <div class="rr">
+        <input type="range" id="curvedSmooth" min="0" max="10" step="1" value="4" oninput="triggerUpdate()">
+        <span class="rv" id="curvedSmooth_v">4</span>
+      </div>
+      <div class="toggle-row" style="margin-top:4px">
+        <span style="font-size:13px;color:var(--dim)">Peso por profundidade</span>
+        <label class="tog">
+          <input type="checkbox" id="curvedDepthW" onchange="triggerUpdate()">
+          <span class="sl"></span>
+        </label>
+      </div>
+    </div>
+
+  <div class="card">
+    <div class="ct">💾 Exportação</div>
+    <div class="stats">
+      <div class="stat" id="statB"><span class="n">0</span><span class="l">blocos</span></div>
+      <div class="stat"><span class="n" id="statSz">0 KB</span><span class="l">JSON est.</span></div>
+    </div>
+    <button class="btn green" style="margin-top:5px" id="expBtn" onclick="exportJSON()" disabled>💾 EXPORTAR JSON</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="footer">
+    Voxel Genesis IA - Editor avançado 3D<br>
+    Motor de Inferência Procedural Local
+  </div>
+</div>
+
+<div class="main">
+  <div class="pstrip">
+    <div class="pbox"><div class="pl">📷 Original</div><canvas id="cvO" width="180" height="180"></canvas></div>
+    <div class="pbox"><div class="pl">🌊 Heightmap</div><canvas id="cvH" width="180" height="180"></canvas></div>
+  </div>
+  <div class="vp" id="viewport">
+    <canvas id="c3d"></canvas>
+    <div class="hint">🖱️ Drag: Rotacionar · Scroll: Zoom · Shift+Drag: Mover</div>
+  </div>
+</div>
+
+<script src="/system/three.min.js"></script>
+<script type="module" src="depth_lab/js/main.js"></script>
+</body>
+</html>

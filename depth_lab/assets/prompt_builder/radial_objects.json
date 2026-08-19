@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "version": "1.0",
+    "description": "Lista de objetos para geração de pixel art com simetria radial"
+  },
+  "categories": [
+    {
+      "id": "simetria_total",
+      "label": "Simetria Radial Total",
+      "color": "#4CAF50",
+      "items": [
+        { "id": 1, "key": "cup", "label": "Copo", "done": false },
+        { "id": 2, "key": "bottle", "label": "Garrafa", "done": false },
+        { "id": 3, "key": "vase", "label": "Vaso", "done": false },
+        { "id": 4, "key": "plate", "label": "Prato", "done": false },
+        { "id": 5, "key": "pot", "label": "Pote", "done": false },
+        { "id": 6, "key": "can", "label": "Lata", "done": false },
+        { "id": 7, "key": "candle", "label": "Vela", "done": false },
+        { "id": 8, "key": "cannonball", "label": "Bala de Canhão", "done": false },
+        { "id": 9, "key": "rocket", "label": "Foguete Simples", "done": false },
+        { "id": 10, "key": "chess_rook", "label": "Torre de Xadrez", "done": false },
+        { "id": 11, "key": "chess_pawn", "label": "Peão de Xadrez", "done": false },
+        { "id": 12, "key": "chess_king_queen", "label": "Rei e Rainha de Xadrez", "done": false },
+        { "id": 13, "key": "roman_column", "label": "Coluna Romana", "done": false },
+        { "id": 14, "key": "hourglass", "label": "Ampulheta", "done": false },
+        { "id": 15, "key": "wheel", "label": "Roda", "done": false },
+        { "id": 16, "key": "bearing", "label": "Rolamento", "done": false },
+        { "id": 17, "key": "screw", "label": "Parafuso (perfil + hélice)", "done": false }
+      ]
+    },
+    {
+      "id": "simetria_parcial",
+      "label": "Simetria Radial Parcial",
+      "color": "#FF9800",
+      "items": [
+        { "id": 18, "key": "stylized_tree", "label": "Árvores Estilizadas", "done": true },
+        { "id": 19, "key": "mushroom", "label": "Cogumelos", "done": false },
+        { "id": 20, "key": "flower", "label": "Flores", "done": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Art · Simetria Radial · Prompt Builder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Courier New', monospace;
+    background: #0a0a0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  h1 {
+    font-size: 18px;
+    color: #7faaff;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 11px;
+    color: #555;
+    margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  @media(max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    border: 1px solid #222;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 10px 14px;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    font-weight: bold;
+  }
+  .panel-header.total { background: #0d2b0d; color: #4CAF50; border-bottom: 1px solid #1a4a1a; }
+  .panel-header.parcial { background: #2b1a00; color: #FF9800; border-bottom: 1px solid #4a3000; }
+  .item-list { padding: 8px 0; max-height: 320px; overflow-y: auto; }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-size: 13px;
+  }
+  .item:hover { background: #161620; }
+  .item.selected { background: #0e1a2e; }
+  .item.done { opacity: 0.4; }
+  .item input[type=checkbox] { accent-color: #7faaff; cursor: pointer; }
+  .item .badge-done {
+    font-size: 9px;
+    background: #1a3a1a;
+    color: #4CAF50;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: auto;
+    letter-spacing: 1px;
+  }
+  .prompt-area {
+    border: 1px solid #222;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .prompt-header {
+    background: #111118;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: #555;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1a1a2a;
+  }
+  #prompt-text {
+    width: 100%;
+    background: #06060c;
+    color: #c8d8ff;
+    border: none;
+    padding: 14px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    resize: none;
+    min-height: 160px;
+    outline: none;
+  }
+  .btn {
+    background: #0e1a2e;
+    color: #7faaff;
+    border: 1px solid #1e3a6e;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #162848; }
+  .btn.copy { background: #0d2b0d; color: #4CAF50; border-color: #1a4a1a; }
+  .btn.copy:hover { background: #163016; }
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  .tag {
+    display: inline-block;
+    background: #111;
+    border: 1px solid #222;
+    border-radius: 3px;
+    padding: 2px 8px;
+    font-size: 10px;
+    color: #666;
+    letter-spacing: 1px;
+  }
+  .sel-count { color: #7faaff; font-size: 12px; margin-left: auto; }
+  #copy-feedback {
+    font-size: 11px;
+    color: #4CAF50;
+    opacity: 0;
+    transition: opacity 0.3s;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<h1>[ Pixel Art · Radial Symmetry ]</h1>
+<p class="subtitle">selecione objetos → gere prompt → copie para o gerador de imagens</p>
+
+<div class="controls">
+  <button class="btn" onclick="selectAll()">Selecionar todos</button>
+  <button class="btn" onclick="clearAll()">Limpar</button>
+  <span class="sel-count" id="sel-count">0 selecionados</span>
+</div>
+
+<div class="grid" id="lists-container"></div>
+
+<div class="prompt-area">
+  <div class="prompt-header">
+    <span>PROMPT GERADO</span>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span id="copy-feedback">✓ copiado!</span>
+      <button class="btn copy" onclick="copyPrompt()">[ copiar ]</button>
+    </div>
+  </div>
+  <textarea id="prompt-text" readonly></textarea>
+</div>
+
+<div style="font-size:10px;color:#333;letter-spacing:1px;">
+  ARQUIVO JSON: radial_objects.json · edite para adicionar/remover itens · marque "done":true para concluídos
+</div>
+
+<script>
+const JSON_PATH = 'radial_objects.json';
+
+let data = null;
+let selected = new Set();
+
+async function loadData() {
+  try {
+    const r = await fetch(JSON_PATH);
+    data = await r.json();
+  } catch(e) {
+    data = getFallback();
+  }
+  renderLists();
+}
+
+function getFallback() {
+  return {"categories":[{"id":"simetria_total","label":"Simetria Radial Total","color":"#4CAF50","items":[{"id":1,"key":"cup","label":"Copo","done":false},{"id":2,"key":"bottle","label":"Garrafa","done":false},{"id":3,"key":"vase","label":"Vaso","done":false},{"id":4,"key":"plate","label":"Prato","done":false},{"id":5,"key":"pot","label":"Pote","done":false},{"id":6,"key":"can","label":"Lata","done":false},{"id":7,"key":"candle","label":"Vela","done":false},{"id":8,"key":"cannonball","label":"Bala de Canhão","done":false},{"id":9,"key":"rocket","label":"Foguete Simples","done":false},{"id":10,"key":"chess_rook","label":"Torre de Xadrez","done":false},{"id":11,"key":"chess_pawn","label":"Peão de Xadrez","done":false},{"id":12,"key":"chess_king_queen","label":"Rei e Rainha de Xadrez","done":false},{"id":13,"key":"roman_column","label":"Coluna Romana","done":false},{"id":14,"key":"hourglass","label":"Ampulheta","done":false},{"id":15,"key":"wheel","label":"Roda","done":false},{"id":16,"key":"bearing","label":"Rolamento","done":false},{"id":17,"key":"screw","label":"Parafuso (perfil + hélice)","done":false}]},{"id":"simetria_parcial","label":"Simetria Radial Parcial","color":"#FF9800","items":[{"id":18,"key":"stylized_tree","label":"Árvores Estilizadas","done":true},{"id":19,"key":"mushroom","label":"Cogumelos","done":false},{"id":20,"key":"flower","label":"Flores","done":false}]}]};
+}
+
+function renderLists() {
+  const container = document.getElementById('lists-container');
+  container.innerHTML = '';
+  data.categories.forEach(cat => {
+    const div = document.createElement('div');
+    div.className = 'panel';
+    const isTotal = cat.id === 'simetria_total';
+    div.innerHTML = `<div class="panel-header ${isTotal ? 'total' : 'parcial'}">${cat.label}</div><div class="item-list" id="list-${cat.id}"></div>`;
+    container.appendChild(div);
+    const list = document.getElementById('list-' + cat.id);
+    cat.items.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'item' + (item.done ? ' done' : '');
+      row.innerHTML = `<input type="checkbox" id="chk-${item.id}" ${item.done ? 'disabled' : ''}>
+        <label for="chk-${item.id}" style="cursor:pointer;flex:1">${item.label}</label>
+        ${item.done ? '<span class="badge-done">feito</span>' : ''}`;
+      row.querySelector('input').addEventListener('change', e => {
+        if(e.target.checked) selected.add(item.id);
+        else selected.delete(item.id);
+        row.classList.toggle('selected', e.target.checked);
+        updateCount();
+        buildPrompt();
+      });
+      list.appendChild(row);
+    });
+  });
+  buildPrompt();
+}
+
+function updateCount() {
+  document.getElementById('sel-count').textContent = selected.size + ' selecionados';
+}
+
+function getItemById(id) {
+  for(const cat of data.categories)
+    for(const item of cat.items)
+      if(item.id === id) return item;
+  return null;
+}
+
+function buildPrompt() {
+  const names = [];
+  selected.forEach(id => {
+    const item = getItemById(id);
+    if(item) names.push(item.label);
+  });
+
+  if(names.length === 0) {
+    document.getElementById('prompt-text').value = '// selecione pelo menos um objeto na lista acima';
+    return;
+  }
+
+  const MIN_SPRITES = 20;
+  const count = names.length;
+
+  let spriteList = [...names];
+  if(count < MIN_SPRITES) {
+    let i = 0;
+    while(spriteList.length < MIN_SPRITES) {
+      spriteList.push(names[i % names.length]);
+      i++;
+    }
+  }
+
+  const total = spriteList.length;
+  const objectList = spriteList.join(', ');
+
+  const prompt = `Create a pixel art sprite sheet with exactly ${total} sprites arranged in a single horizontal row. Each sprite is exactly 8x8 pixels. The sprites are: ${objectList}. All sprites must be designed with strict radial symmetry — render each object as a top-down or perfectly centered front view that reveals its rotational symmetry (cups and vases seen from above showing concentric rings, plates as flat circles, wheels as radial spokes, etc). Solid white background (#FFFFFF) only. No anti-aliasing, no gradients, no dithering, hard pixel edges, flat colors only. Style: classic 8-bit pixel art. Place a 1px white gap between each sprite. Use bold saturated colors. Every sprite must be a recognizable miniature icon.`;
+
+  document.getElementById('prompt-text').value = prompt;
+}
+
+function copyPrompt() {
+  const txt = document.getElementById('prompt-text').value;
+  if(txt.startsWith('//')) return;
+  navigator.clipboard.writeText(txt).then(() => {
+    const fb = document.getElementById('copy-feedback');
+    fb.style.opacity = '1';
+    setTimeout(() => fb.style.opacity = '0', 2000);
+  });
+}
+
+function selectAll() {
+  if(!data) return;
+  data.categories.forEach(cat => {
+    cat.items.forEach(item => {
+      if(!item.done) {
+        selected.add(item.id);
+        const chk = document.getElementById('chk-' + item.id);
+        if(chk) { chk.checked = true; chk.closest('.item').classList.add('selected'); }
+      }
+    });
+  });
+  updateCount();
+  buildPrompt();
+}
+
+function clearAll() {
+  selected.clear();
+  document.querySelectorAll('.item input[type=checkbox]').forEach(c => { c.checked = false; c.closest('.item').classList.remove('selected'); });
+  updateCount();
+  buildPrompt();
+}
+
+loadData();
+</script>
+</body>
+</html>

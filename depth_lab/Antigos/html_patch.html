@@ -1,0 +1,102 @@
+<!-- ═══════════════════════════════════════════════════════════════════════
+  PATCH — Depth_lab.html
+  
+  1. Substitui o card "📁 Entrada" existente por este abaixo
+     (adiciona os 2 botões de modo + painel CSG)
+  
+  Cole no lugar do card de Entrada atual.
+═══════════════════════════════════════════════════════════════════════ -->
+
+<div class="card">
+  <div class="ct">📁 Entrada</div>
+  <div class="file-wrap">
+    <button class="btn cyan">📂 Carregar Imagem</button>
+    <input type="file" id="imgInput" accept="image/*">
+  </div>
+  <div id="fileInfo" style="font-size:13px;color:var(--dim);margin-top:3px;">Nenhum arquivo</div>
+
+  <!-- ── Seletor de modo ─────────────────────────────────────── -->
+  <div style="display:flex;gap:4px;margin-top:8px;">
+    <button class="btn mode-btn active" id="modeDepth"
+            onclick="setMode('depth')"
+            title="Pipeline clássico: heightmap → voxelização">
+      🌊 Depth Map
+    </button>
+    <button class="btn mode-btn" id="modeCSG"
+            onclick="setMode('csg')"
+            title="Detecta formas geométricas e monta sólidos 3D">
+      🔷 Primitivas
+    </button>
+  </div>
+</div>
+
+<!-- ── Painel exclusivo do modo CSG (oculto por padrão) ───────────────── -->
+<div class="card" id="csgPanel" style="display:none">
+  <div class="ct">🔷 Decomposição em Primitivas</div>
+
+  <label>Tolerância de cor (flood-fill):</label>
+  <div class="rr">
+    <input type="range" id="csgTol" min="5" max="100" value="35" oninput="triggerCSG()">
+    <span class="rv" id="csgTolV">35</span>
+  </div>
+
+  <label>Área mínima (px):</label>
+  <div class="rr">
+    <input type="range" id="csgMinArea" min="10" max="300" value="30" oninput="triggerCSG()">
+    <span class="rv" id="csgMinAreaV">30</span>
+  </div>
+
+  <label>Escala (px → voxel):</label>
+  <div class="rr">
+    <input type="range" id="csgScale" min="1" max="16" value="4" oninput="triggerCSG()">
+    <span class="rv" id="csgScaleV">4</span>
+  </div>
+
+  <label>Profundidade relativa:</label>
+  <div class="rr">
+    <input type="range" id="csgDepth" min="0.2" max="3" step="0.1" value="1" oninput="triggerCSG()">
+    <span class="rv" id="csgDepthV">1.0</span>
+  </div>
+
+  <label>Máx. primitivas:</label>
+  <div class="rr">
+    <input type="range" id="csgMaxP" min="1" max="20" value="10" oninput="triggerCSG()">
+    <span class="rv" id="csgMaxPV">10</span>
+  </div>
+
+  <!-- Log de primitivas detectadas -->
+  <div id="csgLog"
+       style="margin-top:6px;font-size:11px;color:var(--dim);
+              white-space:pre-wrap;line-height:1.5;
+              background:rgba(0,0,0,.3);border-radius:4px;padding:5px 6px;
+              max-height:110px;overflow-y:auto;">
+    Carregue uma imagem para detectar primitivas.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+  CSS a adicionar em depth_lab.css (ou no <head> do HTML via <style>):
+═══════════════════════════════════════════════════════════════════════ -->
+<!--
+.mode-btn {
+  flex: 1;
+  font-size: 14px;
+  padding: 5px 4px;
+  background: #0c0c15;
+  border: 1px solid var(--border);
+  color: var(--dim);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.mode-btn.active {
+  background: rgba(0,212,255,.12);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  font-weight: bold;
+}
+.mode-btn:hover:not(.active) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+-->
